@@ -3,7 +3,7 @@
    data-style="classic" (Minimalist): wie Notepad++. data-menubar="1": Textmenü oben (in allen Designs einstellbar). */
 :root {
   --radius: 10px;
-  --radius-sm: 7px;
+  --radius-sm: 6px;
   --ui-font: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, "Noto Sans", sans-serif;
   --ui-size: 13px;
   --editor-font: monospace;
@@ -143,7 +143,7 @@ kbd { font: 11px var(--ui-font); padding: 2px 6px; border: 1px solid var(--line)
 .input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .input.small { width: 80px; }
 select.input { padding-right: 26px; }
-.chip { height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel2); cursor: default; }
+.chip { height: 28px; padding: 0 12px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--panel2); cursor: default; }
 .chip:hover { border-color: var(--accent); color: var(--accent); }
 .seg { display: inline-flex; padding: 3px; border-radius: calc(var(--radius-sm) + 3px); background: var(--panel2); border: 1px solid var(--line); gap: 2px; flex-wrap: wrap; }
 .seg button { border: 0; background: transparent; padding: 5px 12px; border-radius: var(--radius-sm); color: var(--muted); }
@@ -377,7 +377,6 @@ body.dropping #editor-pane::after { content: ""; position: absolute; inset: 8px;
 :root[data-glass="1"] .menu, :root[data-glass="1"] .dialog, :root[data-glass="1"] .toast { background: var(--popup); backdrop-filter: blur(22px) saturate(1.4); }
 :root[data-glass="1"] .tab.active { background: color-mix(in srgb, var(--text) 9%, transparent); }
 :root[data-glass="1"] #topbar, :root[data-glass="1"] #statusbar { border-color: color-mix(in srgb, var(--line) 70%, transparent); }
-.theme-card.terminal .theme-mini { position: relative; background-image: linear-gradient(135deg, rgba(255,255,255,0.08), transparent 60%) !important; }
 /* Cursor: Strich (Standard), Block, Unterstrich; Blinken aus */
 :root[data-cursor="block"] .cm-cursor { border-left-width: 0 !important; width: 0.62em !important; background: var(--accent) !important; opacity: 0.6; }
 :root[data-cursor="underline"] .cm-cursor { border-left-width: 0 !important; width: 0.62em !important; border-bottom: 2px solid var(--accent) !important; }
