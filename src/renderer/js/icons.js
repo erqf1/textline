@@ -35,6 +35,20 @@ const P = {
   python: '<path d="M12 3c-4 0-4 1.7-4 3v2h4.2v1H6.2C4.3 9 3 10.4 3 13s1.3 4 3.2 4H8v-2.3c0-1.6 1.3-2.9 2.9-2.9h4.2c1.3 0 2.4-1.1 2.4-2.4V6c0-1.6-1.6-3-5.5-3z"/><path d="M12 21c4 0 4-1.7 4-3v-2h-4.2v-1h6c1.9 0 3.2-1.4 3.2-4s-1.3-4-3.2-4H16v2.3c0 1.6-1.3 2.9-2.9 2.9H8.9c-1.3 0-2.4 1.1-2.4 2.4V18c0 1.6 1.6 3 5.5 3z"/>',
 };
 
+// Windows 11: die Symbole von Windows selbst (Schrift Segoe Fluent Icons, gehört zu Windows und wird nicht mitgeliefert)
+const GLYPH = {
+  file: 'E8A5', open: 'E8E5', save: 'E74E', run: 'E768', stop: 'E71A', box: 'E7B8', eye: 'E890', search: 'E721', menu: 'E700',
+  gear: 'E713', x: 'E711', print: 'E749', cut: 'E8C6', copy: 'E8C8', paste: 'E77F', undo: 'E7A7', redo: 'E7A6', zoomIn: 'E8A3',
+  zoomOut: 'E71F', plus: 'E710', terminal: 'E756', trash: 'E74D', refresh: 'E72C', external: 'E8A7', download: 'E896',
+};
+let glyphs = false;
+/** true: Windows-Symbole statt eigener Linien-Symbole */
+export function useGlyphs(on) {
+  glyphs = !!on;
+}
+export const glyphsOn = () => glyphs;
+
 export function icon(name, size = 18) {
+  if (glyphs && GLYPH[name]) return `<i class="ico fl" aria-hidden="true" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.89)}px;line-height:${size}px">&#x${GLYPH[name]};</i>`;
   return `<svg class="ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
 }

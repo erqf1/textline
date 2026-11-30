@@ -1,5 +1,5 @@
 // Einstellungen: Allgemein, Aussehen, Editor, Python. Jede Änderung wirkt sofort (update(patch)).
-import { h, dialog } from './ui.js';
+import { h, dialog, confirm } from './ui.js';
 import { THEMES, ACCENTS, SCHEMES, previewColors, schemeBlocks } from './themes.js';
 
 export const FONTS = [
@@ -14,7 +14,7 @@ export const FONTS = [
   ['"Courier New", monospace', 'Courier New'],
 ];
 
-export async function openSettings({ S, update, T, languages, api, openPackages, pythonInfo, systemDark, canFileIcons, web = false, canGlass = false, page = 'general' }) {
+export async function openSettings({ S, update, T, languages, api, openPackages, pythonInfo, systemDark, canFileIcons, web = false, canGlass = false, page = 'general', skinChrome = () => false, chromeNow = () => false, skinNow = () => 'standard' }) {
   const tabs = [
     ['general', T('setGeneral')],
     ['look', T('setLook')],
@@ -78,7 +78,7 @@ export async function openSettings({ S, update, T, languages, api, openPackages,
         grid.textContent = '';
         const dark = S.mode === 'dark' || (S.mode !== 'light' && systemDark());
         for (const th of THEMES) {
-          const c = previewColors(th.id, dark, S.accent, S.termScheme);
+          const c = previewColors(th.id, dark, S.accent, S.termScheme, skinNow());
           const card = h('button', { class: `theme-card ${c.style}${S.theme === th.id ? ' on' : ''}` },
             h('div', { class: 'theme-mini', style: { background: c.bg, borderColor: c.line } },
               h('div', { class: 'mini-bar', style: { background: c.panel } }, h('i', { style: { background: c.accent } })),
@@ -177,7 +177,23 @@ export async function openSettings({ S, update, T, languages, api, openPackages,
       size.addEventListener('change', () => update({ fontSize: Math.min(40, Math.max(8, Number(size.value) || 14)) }));
       // Mausrad verstellt die Zahl nicht (beim Durchscrollen der Einstellungen) - es scrollt einfach weiter
       size.addEventListener('wheel', () => size.blur(), { passive: true });
+      // Stil: wie das System (Windows 11 / GNOME) oder das alte Aussehen. Farben und Schrift wechseln sofort,
+      // der Fensterrahmen (eigene Titelleiste oder nicht) nach einem Neustart - auf Wunsch gleich
+      const lookOpts = [['auto', T('lookAuto')], ['fluent', T('lookFluent')], ['adwaita', T('lookAdwaita')], ['standard', T('lookStandard')]];
+      const lookSel = h('select', { class: 'input' }, lookOpts.map(([v, text]) => h('option', { value: v, text })));
+      lookSel.value = S.look || 'auto';
+      lookSel.addEventListener('change', () => {
+        const before = skinChrome();
+        update({ look: lookSel.value });
+        paintThemes();
+        if (!web && skinChrome() !== before && skinChrome() !== chromeNow()) {
+          confirm(T('setStyle'), T('lookRestart'), [{ label: T('later'), value: 'cancel' }, { label: T('restartNow'), value: 'ok', primary: true }]).then((r) => {
+            if (r === 'ok' && api.relaunch) api.relaunch();
+          });
+        }
+      });
       return [
+        web ? null : section(T('setStyle'), h('label', { class: 'set-row' }, h('span', { text: T('setStyleLabel') }), lookSel)),
         section(T('setTheme'), grid),
         termBox,
         section(T('setMode'), segmented('mode', [['system', T('modeSystem')], ['light', T('modeLight')], ['dark', T('modeDark')]], paintThemes)),

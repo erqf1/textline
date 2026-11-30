@@ -59,6 +59,23 @@ module.exports = function selftest(win, dir, { python }) {
       await win.webContents.insertCSS('*, *::before, *::after { animation: none !important; transition: none !important; }');
       await wait(1500);
       win.webContents.focus();
+      // Nach einem Neustart mit Stil "Klassisch": altes Aussehen samt normalem Fensterrahmen (TEXTLINE_LOOK=standard)
+      if (process.env.TEXTLINE_TEST === 'classic') {
+        check('Klassisch nach Neustart: normaler Fensterrahmen ohne eigene Titelleiste', await js(`window.__textline.INFO.chrome.overlay === false && !document.querySelector('#titlebar') && document.documentElement.dataset.chrome === 'native'`));
+        check('Klassisch nach Neustart: altes Aussehen', await js(`document.documentElement.dataset.look === 'standard' && getComputedStyle(document.documentElement).getPropertyValue('--radius').trim() === '10px' && !document.querySelector('.fl') && document.querySelector('.tabrow').parentElement.id === 'topbar'`));
+        await shot('classic-restart');
+        log(`RESULT: ${fails} failed`);
+        setTimeout(() => app.exit(0), 300);
+        return;
+      }
+      // Wer bisher das alte Aussehen hatte, bekommt einmalig "Automatisch" (settings.json vorher mit look: 'standard')
+      if (process.env.TEXTLINE_TEST === 'migrate') {
+        const st = await js(`(() => { const s = window.__textline.S(); return [s.look, s.theme]; })()`);
+        check('Umstellung: altes Standard-Aussehen wird einmalig Automatisch, Design bleibt', st[0] === 'auto' && st[1] === 'ocean', JSON.stringify(st));
+        log(`RESULT: ${fails} failed`);
+        setTimeout(() => app.exit(0), 300);
+        return;
+      }
       const sample = path.join(dir, 'beispiel.py');
       fs.writeFileSync(sample, [
         '# Kleines Spiel: Zahl raten',
@@ -173,6 +190,45 @@ module.exports = function selftest(win, dir, { python }) {
       await act(`window.__textline.update({ theme: 'standard', mode: 'dark', accent: '#4aa3ff' })`);
       await shot('accent-blue');
       await act(`window.__textline.update({ accent: '' })`);
+
+      // ---------------------------------------------------------- Aussehen wie das System (1.4)
+      await act(`window.__textline.update({ look: 'auto', theme: 'standard', mode: 'dark', menuBar: true })`);
+      const plat = await js('window.__textline.INFO.platform');
+      const wantSkin = { win32: 'fluent', linux: 'adwaita' }[plat] || 'standard';
+      check('Aussehen Automatisch: Windows 11 unter Windows, GNOME unter Linux', await js(`window.__textline.skin() === '${wantSkin}' && document.documentElement.dataset.look === '${wantSkin}'`));
+      check('Eigene Titelleiste mit Platz für die Fensterknöpfe des Systems', plat === 'darwin' || await js(`document.documentElement.dataset.chrome === 'overlay' && !!document.querySelector('#topbar > #titlebar .tb-caption') && getComputedStyle(document.querySelector('#titlebar')).webkitAppRegion === 'drag' && getComputedStyle(document.querySelector('#titlebar button')).webkitAppRegion === 'no-drag'`));
+      await act(`window.__textline.update({ look: 'fluent', mode: 'light', accent: '' })`);
+      check('Windows 11: Tabs in der Titelleiste, Segoe UI Variable, Radius 4/8', await js(`document.documentElement.dataset.look === 'fluent' && (document.documentElement.dataset.chrome !== 'overlay' || !!document.querySelector('#titlebar[data-mode="tabs"] .tabrow #tabs')) && /Segoe UI Variable/.test(getComputedStyle(document.body).fontFamily) && getComputedStyle(document.querySelector('.tab.active')).borderTopLeftRadius === '8px' && getComputedStyle(document.querySelector('#toolbar .icon-btn')).borderTopLeftRadius === '4px'`));
+      check('Windows 11: Akzent im Hellen lesbar abgedunkelt', (await js(`getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()`)) !== '#f5a524');
+      if (plat === 'win32') check('Windows 11: Symbole aus Segoe Fluent Icons', await js(`!!document.querySelector('#toolbar .fl') && document.fonts.check('16px "Segoe Fluent Icons"')`));
+      else check('Windows-Symbole nur unter Windows', await js(`!document.querySelector('.fl')`));
+      await shot('look-windows11-light');
+      await act(`window.__textline.update({ mode: 'dark' })`);
+      await shot('look-windows11-dark');
+      await act(`window.__textline.update({ look: 'adwaita', mode: 'dark' })`);
+      check('GNOME: Kopfleiste mit Dateiname mittig, Tabs darunter, eigene Symbole', await js(`document.documentElement.dataset.look === 'adwaita' && !document.querySelector('.fl') && (document.documentElement.dataset.chrome !== 'overlay' || (document.querySelector('#titlebar').dataset.mode === 'header' && getComputedStyle(document.querySelector('.tb-title')).textAlign === 'center' && document.querySelector('.tb-title').textContent.length > 0 && document.querySelector('.tabrow').parentElement.id === 'topbar')) && getComputedStyle(document.querySelector('#toolbar .icon-btn')).height === '34px'`));
+      await shot('look-gnome-dark');
+      await act(`window.__textline.update({ mode: 'light' })`);
+      await shot('look-gnome-light');
+      await act(`window.__textline.update({ look: 'adwaita', theme: 'minimalist' })`);
+      check('Minimalist behält seine eckigen Formen auch mit Stil GNOME', await js(`document.documentElement.dataset.look === 'standard' && getComputedStyle(document.documentElement).getPropertyValue('--radius').trim() === '0px'`));
+      await shot('look-gnome-minimalist');
+      // jederzeit zurück zum alten Design (Klassisch), mit Angebot zum Neustart für den Fensterrahmen
+      await act(`window.__textline.update({ theme: 'standard', mode: 'dark' })`);
+      await fire(`window.__textline.settingsDialog('look')`);
+      await wait(500);
+      await js(`(() => { const sel = [...document.querySelectorAll('.settings-dialog select')].find((x) => [...x.options].some((o) => o.value === 'adwaita')); sel.value = 'standard'; sel.dispatchEvent(new Event('change', { bubbles: true })); return 1; })()`);
+      await wait(500);
+      check('Zurück zum alten Design: Stil Klassisch wirkt sofort', await js(`window.__textline.S().look === 'standard' && document.documentElement.dataset.look === 'standard' && !document.querySelector('.fl') && getComputedStyle(document.documentElement).getPropertyValue('--radius').trim() === '10px'`));
+      check('Zurück zum alten Design: Neustart für den Fensterrahmen wird angeboten', plat === 'darwin' || await js(`(() => { const d = [...document.querySelectorAll('.overlay')].pop(); const p = d.querySelector('.btn.primary'); return !!p && ${JSON.stringify(require('../src/shared/i18n.js').LANGS.map(([c]) => require('../src/shared/i18n.js').t(c, 'restartNow')))}.includes(p.textContent) && /Textline/.test(d.textContent); })()`));
+      check('Neustart ist im Test abgeschaltet', (await js('window.api.relaunch()')) === false);
+      await shot('look-classic-restart-offer');
+      await js(`(() => { const d = [...document.querySelectorAll('.overlay')].pop(); const b = [...d.querySelectorAll('.btn')].find((x) => !x.classList.contains('primary')); b.click(); return 1; })()`);
+      await wait(300);
+      await key('Escape');
+      await wait(300);
+      check('Einstellungen geschlossen', await js(`!document.querySelector('.overlay')`));
+      await act(`window.__textline.update({ look: 'auto' })`);
 
       // Terminal: Farbschema, Durchsichtigkeit (wo das System es kann), Cursor-Form
       await act(`window.__textline.update({ theme: 'terminal', mode: 'dark', termScheme: 'catppuccin', termOpacity: 0.7, termBlur: 'acrylic', cursorStyle: 'block' })`);

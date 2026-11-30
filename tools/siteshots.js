@@ -451,7 +451,22 @@ module.exports = function siteshots(win, dir, { python }) {
     try {
       win.setSize(1180, 760);
       await win.webContents.insertCSS('*, *::before, *::after { animation: none !important; transition: none !important; }');
+    // Fensterknöpfe einzeichnen (die echten zeichnet das System, ein Bildschirmfoto der Seite enthält sie nicht)
+      const gnomeBtns = (fg, bg) => {
+        const c = (x, d) => `<circle cx="${x}" cy="12" r="12" fill="${bg}"/><path d="${d}" stroke="${fg}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="24">${c(12, 'M8 15.5h8')}${c(48, 'M44 8.5h8v7h-8z')}${c(84, 'M80.5 8.5l7 7M87.5 8.5l-7 7')}</svg>`;
+        return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+      };
+      const capCss = `
+        .tb-caption { display: flex; align-items: center; justify-content: flex-end; overflow: hidden; }
+        :root[data-look="fluent"] .tb-caption { min-width: 138px; }
+        :root[data-look="fluent"] .tb-caption::before { content: "\\E921\\E922\\E8BB"; width: 138px; flex: none; text-indent: 18px; letter-spacing: 36px; white-space: nowrap; overflow: hidden; font: 10px/1 "Segoe Fluent Icons"; color: var(--text); }
+        :root[data-look="adwaita"] .tb-caption { min-width: 108px; }
+        :root[data-look="adwaita"] .tb-caption::before { content: ""; width: 96px; height: 24px; margin-right: 12px; flex: none; background: ${gnomeBtns('#ffffff', 'rgba(255,255,255,0.1)')}; }
+        :root[data-look="adwaita"][data-mode="light"] .tb-caption::before, :root[data-look="adwaita"][data-theme="light"] .tb-caption::before { background: ${gnomeBtns('#2e3436', 'rgba(0,0,6,0.08)')}; }`;
+      await win.webContents.insertCSS(capCss);
       await wait(1500);
+      log(`look ${await js('document.documentElement.dataset.look')}, Segoe Fluent Icons: ${await js(`document.fonts.check('16px "Segoe Fluent Icons"')`)}, Segoe UI Variable: ${await js(`document.fonts.check('14px "Segoe UI Variable Text"')`)}`);
       win.webContents.focus();
       // Eigene Python-Umgebung einmal vorher anlegen (dauert beim ersten Mal)
       const env = await python.resolve({ pythonMode: 'env' });
@@ -690,6 +705,23 @@ module.exports = function siteshots(win, dir, { python }) {
           await wait(2500);
           await shot(`default-apps-${lang}`);
           await closeDialogs();
+        }
+        // Stil GNOME (libadwaita) zum Vergleich: Kopfleiste mit Dateiname mittig, Tabs darunter
+        if (want('linux')) {
+          const before = await js('window.__textline.S().look');
+          await look({ look: 'adwaita', menuBar: false });
+          await theme('standard', 'dark');
+          await open(game);
+          await tidy();
+          await shot(`linux-${lang}`);
+          await theme('standard', 'light');
+          await open(md);
+          await fire(`window.__textline.togglePreview(true)`);
+          await wait(800);
+          await shot(`linux-light-${lang}`);
+          await fire(`window.__textline.togglePreview(false)`);
+          await look({ look: before, menuBar: true });
+          await theme('standard', 'dark');
         }
       }
     } catch (e) {

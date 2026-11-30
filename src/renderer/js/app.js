@@ -1,8 +1,8 @@
 // Textline - Oberfläche: Tabs, Dateien, Sitzung, Befehle mit Tastenkürzeln, Menüs, Statusleiste,
 // Python ausführen, Vorschau. Ein EditorView, jeder Tab hat seinen eigenen EditorState.
 import { h, $, showMenu, closeMenus, menuOpen, dialog, dialogOpen, prompt, toast, keyLabel } from './ui.js';
-import { icon } from './icons.js';
-import { applyTheme, themeById, THEMES, printColors } from './themes.js';
+import { icon, useGlyphs, glyphsOn } from './icons.js';
+import { applyTheme, themeById, THEMES, printColors, skinOf } from './themes.js';
 import { hueOf, smokeUrl } from './smoke.js';
 import { ALL, POPULAR, PLAIN, detectLanguage, findLanguage, defaultExtension, displayName } from './languages.js';
 import * as E from './editor.js';
@@ -19,7 +19,7 @@ import i18n from '../../shared/i18n.js';
 
 const api = window.api;
 const DEFAULTS = {
-  language: '', theme: 'standard', mode: 'system', accent: '', fontFamily: '', fontSize: 14,
+  language: '', look: 'auto', theme: 'standard', mode: 'system', accent: '', fontFamily: '', fontSize: 14,
   tabSize: 4, useTabs: false, detectIndent: true, wrap: false, lineNumbers: true, activeLine: true, whitespace: false,
   closeBrackets: true, autocomplete: true, restoreSession: true, trimTrailing: false, finalNewline: false,
   newEol: 'auto', newEncoding: 'utf8', pythonMode: 'env', pythonPath: '', saveBeforeRun: true, clearConsoleOnRun: true,
@@ -62,7 +62,7 @@ function update(patch) {
   Object.assign(S, patch);
   saveSettings();
   const relabelNeeded = 'language' in patch && patch.language !== before.language;
-  if (['theme', 'mode', 'accent', 'termScheme', 'termOpacity', 'termBlur', 'termBg', 'termImage', 'termImageOpacity', 'termImageBlur'].some((k) => k in patch)) applyLook();
+  if (['look', 'theme', 'mode', 'accent', 'termScheme', 'termOpacity', 'termBlur', 'termBg', 'termImage', 'termImageOpacity', 'termImageBlur'].some((k) => k in patch)) applyLook();
   if ('cursorStyle' in patch || 'cursorBlink' in patch) applyCursor();
   if ('fontFamily' in patch || 'fontSize' in patch || 'theme' in patch || 'lineHeight' in patch) applyFont();
   if ('menuBar' in patch) applyMenuBar();
@@ -80,12 +80,81 @@ function update(patch) {
   else renderChrome();
 }
 
+// ---------------------------------------------------------------- Aussehen wie das System
+/** 'fluent' (Windows 11) | 'adwaita' (GNOME) | 'standard' (altes Aussehen) */
+const skin = () => skinOf(S.look, INFO.platform);
+/** braucht dieser Stil eine eigene Titelleiste? (Windows 11 / GNOME, nicht unter macOS und im Browser) */
+const skinChrome = () => ['fluent', 'adwaita'].includes(skin()) && INFO.platform !== 'darwin' && !WEB;
+const overlayOn = () => document.documentElement.dataset.chrome === 'overlay';
+
+/** Statische Symbole (außerhalb von Tabs/Leisten) neu setzen, z. B. nach Wechsel auf die Windows-Symbole */
+function staticIcons() {
+  $('#main-menu').innerHTML = icon('menu');
+  $('#new-tab').innerHTML = icon('plus', 16);
+  $('#console-clear').innerHTML = icon('trash', 15);
+  $('#console-close').innerHTML = icon('x', 15);
+  $('#preview-browser').innerHTML = icon('external', 15);
+}
+
+/**
+ * Eigene Titelleiste (die Fensterknöpfe zeichnet das System darüber).
+ * Windows 11 und altes Aussehen: Tabs in der Titelleiste wie im Editor von Windows 11.
+ * GNOME: Kopfleiste mit Titel in der Mitte, Tabs darunter. Simple/Minimalist/Terminal: schlichte Leiste mit Name.
+ */
+function layoutChrome() {
+  if (!overlayOn()) return;
+  const top = $('#topbar');
+  const row = top.querySelector('.tabrow');
+  const parts = { menu: $('#main-menu'), tabs: $('#tabs'), add: $('#new-tab'), spacer: row.querySelector('.spacer') || h('div', { class: 'spacer' }), tools: $('#toolbar') };
+  let tb = $('#titlebar');
+  if (!tb) {
+    tb = h('div', { id: 'titlebar' });
+    top.prepend(tb);
+  }
+  const style = lookStyle();
+  const mode = style !== 'modern' ? 'plain' : document.documentElement.dataset.look === 'adwaita' ? 'header' : 'tabs';
+  tb.dataset.mode = mode;
+  const logo = h('span', { class: 'tb-logo', html: appLogo(16) });
+  const caption = h('div', { class: 'tb-caption' });
+  if (mode === 'header') {
+    row.replaceChildren(parts.tabs, parts.spacer);
+    tb.replaceChildren(h('div', { class: 'tb-start' }, parts.add), h('div', { class: 'tb-title', id: 'tb-title' }), h('div', { class: 'tb-end' }, parts.tools, parts.menu), caption);
+    top.append(row);
+  } else if (mode === 'tabs') {
+    row.replaceChildren(parts.menu, parts.tabs, parts.add, parts.spacer, parts.tools);
+    tb.replaceChildren(logo, row, caption);
+  } else {
+    row.replaceChildren(parts.menu, parts.tabs, parts.add, parts.spacer, parts.tools);
+    tb.replaceChildren(logo, h('span', { class: 'tb-name', id: 'tb-title' }), h('div', { class: 'spacer' }), caption);
+    top.append(row);
+  }
+  updateTitle();
+}
+/** kleines Programmsymbol für die Titelleiste (das App-Symbol) */
+const appLogo = (size) => logoSvg(size, 'lg-tb');
+
 const glassTheme = () => !!themeById(S.theme).glass;
 /** Durchsichtiges Fenster nur, wenn das System es kann (Windows 11, macOS) und Unschärfe nicht aus ist */
 const glassActive = () => glassTheme() && !!INFO.glass && S.termBlur !== 'none';
 function applyLook() {
-  const { dark, bg, accent, acryl } = applyTheme({ ...S, glassActive: glassActive() }, systemDark);
-  if (api.setGlass) api.setGlass({ material: glassActive() ? S.termBlur : 'none', bg });
+  const sk = skin();
+  const root0 = document.documentElement;
+  root0.dataset.chrome = INFO.chrome && INFO.chrome.overlay ? 'overlay' : 'native';
+  // Mica nur unter Windows 11 mit Stil Windows 11 und Design Standard
+  const micaActive = !!(INFO.chrome && INFO.chrome.mica) && sk === 'fluent' && S.theme === 'standard';
+  const { dark, bg, bar, accent, acryl } = applyTheme({ ...S, skin: sk, micaActive, glassActive: glassActive() }, systemDark);
+  root0.dataset.mica = micaActive ? 'on' : 'off';
+  if (api.setGlass) api.setGlass({ material: glassActive() ? S.termBlur : 'none', bg, mica: micaActive, bar });
+  // Windows-Symbole gibt es nur unter Windows
+  const g = sk === 'fluent' && INFO.platform === 'win32' && root0.dataset.look === 'fluent';
+  if (g !== glyphsOn()) {
+    useGlyphs(g);
+    if ($('#main-menu').innerHTML) {
+      staticIcons();
+      renderChrome();
+    }
+  }
+  layoutChrome();
   // eigenes Hintergrundbild (nur Terminal-Design, nur am PC)
   const root = document.documentElement.style;
   const img = acryl ? `url("${smokeUrl(hueOf(accent), dark)}")`
@@ -348,8 +417,8 @@ function showWelcome() {
   updatePreview();
 }
 
-function logoSvg() {
-  return '<svg viewBox="0 0 64 64" width="56" height="56"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc24b"/><stop offset="1" stop-color="#f0782a"/></linearGradient></defs><rect x="4" y="4" width="56" height="56" rx="14" fill="url(#lg)"/><path d="M17 19h24M17 29h30M17 41h14" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/><path d="M38 36v10" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>';
+function logoSvg(size = 56, id = 'lg') {
+  return `<svg viewBox="0 0 64 64" width="${size}" height="${size}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc24b"/><stop offset="1" stop-color="#f0782a"/></linearGradient></defs><rect x="4" y="4" width="56" height="56" rx="14" fill="url(#${id})"/><path d="M17 19h24M17 29h30M17 41h14" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/><path d="M38 36v10" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>`;
 }
 
 // ---------------------------------------------------------------- Dateien
@@ -636,6 +705,7 @@ api.onClosing(async (opts = {}) => {
   }
   saveSettings();
   if (opts.update) api.updateReady();
+  else if (opts.relaunch) api.relaunchNow();
   else api.closeNow();
 });
 
@@ -1113,6 +1183,7 @@ function defaultAppsDialog() {
 function settingsDialog(page) {
   openSettings({
     S, update, T, api, page, systemDark: () => systemDark, canFileIcons: !!INFO.fileIcons, web: WEB, canGlass: !!INFO.glass,
+    skinChrome, chromeNow: () => overlayOn(), skinNow: skin,
     languages: i18n.LANGS.map(([code, name]) => [code, name]),
     openPackages: () => CMD.packages.run(),
     pythonInfo: async () => {
@@ -1379,6 +1450,9 @@ function renderBanner() {
 function updateTitle() {
   const name = active ? `${active.dirty ? '● ' : ''}${tabTitle(active)} – ` : '';
   api.setTitle(`${name}Textline`);
+  // eigene Titelleiste: GNOME zeigt den Dateinamen in der Mitte, die schlichte Leiste den Fenstertitel
+  const t = $('#tb-title');
+  if (t) t.textContent = $('#titlebar').dataset.mode === 'header' ? (active ? `${active.dirty ? '• ' : ''}${tabTitle(active)}` : 'Textline') : `${name}Textline`;
 }
 
 /** Sprache der Oberfläche gewechselt: alles neu beschriften */
@@ -1432,7 +1506,7 @@ async function main() {
   applyMenuBar();
   buildKeymap();
 
-  $('#main-menu').innerHTML = icon('menu');
+  staticIcons();
   $('#main-menu').addEventListener('mousedown', (e) => {
     e.preventDefault();
     const b = e.currentTarget;
@@ -1442,16 +1516,12 @@ async function main() {
     showMenu([...items, '-', item('settings')], r.left, r.bottom + 4, { onClose: () => b.classList.remove('open') });
     b.classList.add('open');
   });
-  $('#new-tab').innerHTML = icon('plus', 16);
   $('#new-tab').addEventListener('click', () => newFile());
   $('#tabs').addEventListener('dblclick', (e) => {
     if (e.target === e.currentTarget) newFile();
   });
-  $('#console-clear').innerHTML = icon('trash', 15);
-  $('#console-close').innerHTML = icon('x', 15);
   $('#console-clear').addEventListener('click', () => consoleApi.clear());
   $('#console-close').addEventListener('click', () => showConsole(false));
-  $('#preview-browser').innerHTML = icon('external', 15);
   $('#preview-browser').addEventListener('click', () => CMD.openBrowser.run());
 
   consoleApi = createConsole({
@@ -1517,7 +1587,7 @@ async function main() {
   relabel();
   // Python im Hintergrund schon mal suchen (für die Statusleiste und die Syntaxprüfung)
   setTimeout(() => getPython(false), 1500);
-  window.__textline = { detect: (n, first = '') => { const l = detectLanguage(n, first); return l ? l.name : null; }, tabs, get active() { return active; }, get view() { return view; }, CMD, update, openPaths, newFile, attachLanguage, findLanguage, settingsDialog, defaultAppsDialog, languagePicker, showConsole, togglePreview, S: () => S };
+  window.__textline = { detect: (n, first = '') => { const l = detectLanguage(n, first); return l ? l.name : null; }, tabs, get active() { return active; }, get view() { return view; }, CMD, update, skin, INFO, openPaths, newFile, attachLanguage, findLanguage, settingsDialog, defaultAppsDialog, languagePicker, showConsole, togglePreview, S: () => S };
 }
 
 main();

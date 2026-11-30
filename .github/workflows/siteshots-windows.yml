@@ -1,0 +1,55 @@
+name: Website-Bilder (Windows 11)
+
+# Nimmt die Bilder für mert.win/text unter Windows im Stil Windows 11 (dunkel) auf – unsichtbar, mit
+# Beispieldateien – und legt sie als WebP unter website-updates/img-windows/ auf dem Branch ab.
+# Baut und veröffentlicht nichts.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["systemlook"]
+    paths: ["tools/siteshots.js", ".github/workflows/siteshots-windows.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: siteshots-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shots:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - run: npm run bundle
+      - name: Bilder aufnehmen (unsichtbar)
+        shell: bash
+        env:
+          TEXTLINE_LOOK: fluent
+          TEXTLINE_MODE: dark
+        run: |
+          npx electron . --force-device-scale-factor=2 --siteshots "$RUNNER_TEMP/shots" || true
+          cat "$RUNNER_TEMP/shots/siteshots.txt"
+      - name: Bilder committen
+        shell: bash
+        run: |
+          rm -rf website-updates/img-windows
+          mkdir -p website-updates/img-windows
+          cp "$RUNNER_TEMP"/shots/webp/*.webp website-updates/img-windows/
+          cp "$RUNNER_TEMP"/shots/siteshots.txt website-updates/img-windows/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add website-updates/img-windows
+          git diff --cached --quiet || git commit -m "Website-Bilder (Windows 11) neu aufgenommen"
+          for i in 1 2 3; do
+            git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0
+            sleep 5
+          done
+          exit 1
