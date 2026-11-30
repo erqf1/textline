@@ -94,20 +94,64 @@ function canGlass() {
   if (process.platform !== 'win32') return false;
   return Number(os.release().split('.')[2] || 0) >= 22621;
 }
-/** material: 'acrylic' | 'mica' | 'none'; bg = Farbe, wenn nichts durchscheinen soll */
-function setGlass(material, bg) {
+/** material: 'acrylic' | 'mica' | 'none'; bg = Farbe, wenn nichts durchscheinen soll; mica = Windows-11-Stil mit Mica unter den Leisten */
+function setGlass(material, bg, mica, bar) {
   if (!win || win.isDestroyed()) return;
+  // Leistenfarbe des Designs für die Fensterknöpfe (unter Linux nicht durchsichtig möglich)
+  if (typeof bar === 'string' && /^#[0-9a-f]{6}$/i.test(bar) && bar !== barColor) {
+    barColor = bar;
+    refreshOverlay();
+  }
   const on = canGlass() && material && material !== 'none';
-  win.setBackgroundColor(on ? '#00000000' : bg || '#0d0f14');
-  if (process.platform === 'win32' && canGlass()) win.setBackgroundMaterial(on ? material : 'none');
+  const useMica = !on && !!mica && chrome.mica;
+  win.setBackgroundColor(on || useMica ? '#00000000' : bg || '#0d0f14');
+  if (process.platform === 'win32' && canGlass()) win.setBackgroundMaterial(on ? material : useMica ? 'mica' : 'none');
   if (process.platform === 'darwin') win.setVibrancy(on ? (material === 'mica' ? 'sidebar' : 'under-window') : null);
+}
+
+// ---------------------------------------------------------------- Aussehen wie das System
+// Automatisch: Windows 11 (Fluent) unter Windows, GNOME (libadwaita) unter Linux, sonst das alte Aussehen ("standard")
+function skinOf(look) {
+  if (look === 'fluent' || look === 'adwaita' || look === 'standard') return look;
+  return process.platform === 'win32' ? 'fluent' : process.platform === 'linux' ? 'adwaita' : 'standard';
+}
+let chrome = { overlay: false, mica: false };
+let barColor = null;
+function themeDark() {
+  return settings.mode === 'dark' || (settings.mode !== 'light' && nativeTheme.shouldUseDarkColors);
+}
+/** Farben der Fensterknöpfe in der eigenen Titelleiste (Window Controls Overlay) */
+function overlayColors(dark) {
+  if (skinOf(settings.look) === 'adwaita') return { color: barColor || (dark ? '#2e2e32' : '#fafafb'), symbolColor: dark ? '#ffffff' : '#2e3436', height: 47 };
+  // unter Windows durchsichtig (Mica bzw. Leistenfarbe scheint durch), sonst in der Leistenfarbe
+  const color = process.platform === 'win32' ? '#00000000' : barColor || (dark ? '#202020' : '#f3f3f3');
+  return { color, symbolColor: dark ? '#ffffff' : '#1b1b1b', height: 48 };
+}
+function refreshOverlay() {
+  // Mica folgt hell/dunkel von Electron - nur dann die App-Einstellung erzwingen (Dateisymbole lesen sonst Windows)
+  if (chrome.mica) nativeTheme.themeSource = settings.mode === 'light' || settings.mode === 'dark' ? settings.mode : 'system';
+  if (!win || win.isDestroyed() || !chrome.overlay) return;
+  try {
+    win.setTitleBarOverlay(overlayColors(themeDark()));
+  } catch {
+    // ältere Systeme
+  }
 }
 
 function createWindow() {
   const state = settings.window || {};
   // Terminal-Design schon beim Öffnen durchsichtig (sonst blitzt kurz eine volle Farbe auf)
   const glassStart = settings.theme === 'terminal' && canGlass() && (settings.termBlur || 'acrylic') !== 'none';
+  const skin = skinOf(settings.look);
+  // Eigene Titelleiste mit den Fensterknöpfen des Systems für Windows 11 und GNOME (nicht unter macOS)
+  const overlay = (skin === 'fluent' || skin === 'adwaita') && process.platform !== 'darwin';
+  // Mica nur unter Windows 11 und nie in Tests (ein unsichtbares Fenster sieht den Desktop nicht)
+  const mica = overlay && skin === 'fluent' && process.platform === 'win32' && canGlass() && !selfTest;
+  chrome = { overlay, mica };
+  const micaStart = mica && !glassStart && (settings.theme || 'standard') === 'standard';
+  refreshOverlay();
   win = new BrowserWindow({
+    ...(overlay ? { titleBarStyle: 'hidden', titleBarOverlay: overlayColors(themeDark()) } : {}),
     width: state.width || 1180,
     height: state.height || 780,
     x: state.x,
@@ -116,8 +160,9 @@ function createWindow() {
     minHeight: 360,
     show: false,
     title: 'Textline',
-    backgroundColor: glassStart ? '#00000000' : settings.mode === 'light' || (settings.mode !== 'dark' && !nativeTheme.shouldUseDarkColors) ? '#ffffff' : '#0d0f14',
+    backgroundColor: glassStart || micaStart ? '#00000000' : settings.mode === 'light' || (settings.mode !== 'dark' && !nativeTheme.shouldUseDarkColors) ? '#ffffff' : '#0d0f14',
     ...(glassStart && process.platform === 'win32' ? { backgroundMaterial: settings.termBlur || 'acrylic' } : {}),
+    ...(micaStart ? { backgroundMaterial: 'mica' } : {}),
     ...(glassStart && process.platform === 'darwin' ? { vibrancy: 'under-window', visualEffectState: 'active' } : {}),
     icon: path.join(__dirname, '..', 'assets', 'icon.png'),
     autoHideMenuBar: true,
@@ -181,8 +226,9 @@ function buildMenu() {
 ipcMain.handle('settings:get', () => settings);
 ipcMain.handle('settings:set', (_e, next) => {
   const iconsBefore = settings.fileIcons;
-  settings = { ...next, window: settings.window, fileIconsApplied: settings.fileIconsApplied };
+  settings = { ...next, window: settings.window, fileIconsApplied: settings.fileIconsApplied, lookSystem: settings.lookSystem };
   writeJson(userFile('settings.json'), settings);
+  refreshOverlay();
   if (settings.fileIcons !== iconsBefore) syncFileIcons(true);
   return true;
 });
@@ -218,8 +264,24 @@ ipcMain.handle('app:info', () => ({
   selfTest: !!selfTest,
   fileIcons: fileIcons.available(),
   glass: canGlass(),
+  chrome,
 }));
-ipcMain.handle('win:glass', (_e, { material, bg } = {}) => setGlass(material, bg));
+ipcMain.handle('win:glass', (_e, { material, bg, mica, bar } = {}) => setGlass(material, bg, mica, bar));
+// Neustart, damit ein anderer Stil (mit/ohne eigene Titelleiste) ganz gilt; im Test nie
+// erst fragt der Renderer wie beim Schließen (Sitzung/ungespeicherte Änderungen), dann "app:relaunch-now"
+ipcMain.handle('app:relaunch', () => {
+  if (selfTest || !win) return false;
+  win.webContents.send('app:closing', { relaunch: true });
+  return true;
+});
+ipcMain.handle('app:relaunch-now', () => {
+  if (selfTest) return false;
+  app.relaunch();
+  closingAllowed = true;
+  python.stopAll();
+  if (win) win.close();
+  return true;
+});
 ipcMain.handle('app:close-now', () => {
   closingAllowed = true;
   python.stopAll();
@@ -230,6 +292,7 @@ ipcMain.handle('app:set-title', (_e, title) => {
 });
 nativeTheme.on('updated', () => {
   if (win) win.webContents.send('app:system-theme', nativeTheme.shouldUseDarkColors);
+  refreshOverlay();
   if ((settings.fileIcons || 'auto') === 'auto' && fileIcons.resolve('auto') !== (settings.fileIconsApplied || 'light')) syncFileIcons(true);
 });
 
@@ -477,6 +540,14 @@ ipcMain.on('app:update-ready', () => {});
 // ---------------------------------------------------------------- Start
 app.whenReady().then(() => {
   settings = readJson(userFile('settings.json'), {});
+  // 1.4: einmalig das zum System passende Aussehen (bisher gab es nur das alte)
+  if (!settings.lookSystem) {
+    if (!settings.look || settings.look === 'standard') settings.look = 'auto';
+    settings.lookSystem = true;
+  }
+  // Tests/Bilder: Aussehen und hell/dunkel vorgeben
+  if (selfTest && process.env.TEXTLINE_LOOK) settings.look = process.env.TEXTLINE_LOOK;
+  if (selfTest && process.env.TEXTLINE_MODE) settings.mode = process.env.TEXTLINE_MODE;
   buildMenu();
   createWindow();
   setupAutoUpdate();

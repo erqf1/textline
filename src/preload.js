@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('api', {
   updateReady: () => ipcRenderer.send('app:update-ready'),
   setTitle: (title) => invoke('app:set-title', title),
   setGlass: (opts) => invoke('win:glass', opts),
+  relaunch: () => invoke('app:relaunch'),
+  relaunchNow: () => invoke('app:relaunch-now'),
 
   openDialog: (opts) => invoke('file:open-dialog', opts),
   saveDialog: (opts) => invoke('file:save-dialog', opts),

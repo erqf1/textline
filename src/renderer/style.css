@@ -418,3 +418,180 @@ body.dropping #editor-pane::after { content: ""; position: absolute; inset: 8px;
 .defaults-note.warn { color: var(--danger); }
 .defaults-note.ok { color: var(--accent); }
 .defaults-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+/* ================================================================ Aussehen wie das System (1.4)
+   data-chrome="overlay": eigene Titelleiste, die Fensterknöpfe zeichnet das System darüber (Window Controls Overlay).
+   data-look="fluent": Windows 11 (Segoe UI Variable, Segoe Fluent Icons, Mica). data-look="adwaita": GNOME (libadwaita).
+   Gilt für die runden Designs; Simple, Minimalist und Terminal behalten ihre Formen. "Klassisch" = altes Aussehen. */
+:root[data-chrome="overlay"] { --tb-h: 48px; --wco-r: max(0px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))); }
+:root[data-chrome="overlay"][data-look="adwaita"] { --tb-h: 47px; }
+#titlebar { display: flex; align-items: stretch; height: var(--tb-h); min-width: 0; background: var(--head-bg); -webkit-app-region: drag; }
+#titlebar button, #titlebar .tab, #titlebar input { -webkit-app-region: no-drag; }
+.overlay, .menu, #toasts, .cm-panels { -webkit-app-region: no-drag; }
+.tb-caption { width: var(--wco-r); flex: none; }
+.tb-logo { display: flex; align-items: center; padding: 0 6px 0 14px; flex: none; }
+.tb-logo svg { display: block; }
+.tb-name { align-self: center; margin-left: 6px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* Tabs in der Titelleiste: unten bündig, die aktive Lasche geht in die Fläche darunter über */
+#titlebar[data-mode="tabs"] .tabrow { flex: 1; min-width: 0; height: auto; padding: 0 4px 0 0; align-items: flex-end; }
+#titlebar[data-mode="tabs"] .tabrow > .icon-btn, #titlebar[data-mode="tabs"] .toolbar { align-self: center; }
+#titlebar[data-mode="tabs"] .tabs { padding-top: 8px; }
+:root[data-chrome="overlay"] #topbar { border-bottom-color: var(--line); }
+.fl { display: block; flex: none; font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-style: normal; font-weight: 400; text-align: center; -webkit-font-smoothing: antialiased; }
+
+/* ---------------------------------------------------------------- Windows 11 */
+:root[data-look="fluent"] { --ui-font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; --disp-font: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --ui-size: 14px; --radius: 8px; --radius-sm: 4px; }
+:root[data-look="fluent"] body { font: 14px/20px var(--ui-font); }
+:root[data-look="fluent"][data-mica="on"] body { background: transparent; }
+:root[data-look="fluent"][data-mica="on"] #editor-pane, :root[data-look="fluent"][data-mica="on"] #preview-pane, :root[data-look="fluent"][data-mica="on"] #console { background: var(--bg); }
+:root[data-look="fluent"] ::-webkit-scrollbar-thumb { background: var(--strong); border: 5px solid transparent; background-clip: content-box; border-radius: 6px; }
+:root[data-look="fluent"] ::-webkit-scrollbar-thumb:hover { border-width: 4px; background-color: var(--strong); }
+:root[data-look="fluent"] #topbar { background: var(--panel); }
+/* wie der Editor von Windows 11: Menüzeile auf derselben Fläche wie der Text */
+:root[data-look="fluent"] .menubar { height: 36px; padding: 4px 6px; gap: 2px; background: var(--bg); }
+:root[data-look="fluent"] .menubar-item { padding: 0 10px; border-radius: 4px; color: var(--text); font-size: 14px; }
+:root[data-look="fluent"] .menubar-item:hover, :root[data-look="fluent"] .menubar-item.open { background: var(--hover); color: var(--text); }
+:root[data-look="fluent"] .tabrow { height: 40px; padding: 0 4px; }
+:root[data-look="fluent"] .tabs { gap: 0; padding-top: 4px; }
+:root[data-look="fluent"] .tab { height: 36px; padding: 0 4px 0 12px; gap: 6px; border-radius: 8px 8px 0 0; color: var(--text); font-size: 12px; }
+:root[data-look="fluent"] .tab + .tab:not(.active)::before { content: ""; position: absolute; left: 0; top: 11px; height: 16px; width: 1px; background: var(--line); }
+:root[data-look="fluent"] .tab.active + .tab::before, :root[data-look="fluent"] .tab:hover + .tab::before, :root[data-look="fluent"] .tab:hover::before { display: none; }
+:root[data-look="fluent"] .tab:hover { background: var(--hover); color: var(--text); }
+:root[data-look="fluent"] .tab.active { background: var(--bg); box-shadow: 0 0 0 1px var(--line); clip-path: inset(-1px -1px 0 -1px); }
+:root[data-look="fluent"] .tab.active::after { display: none; }
+:root[data-look="fluent"] .tab-close { width: 28px; height: 24px; border-radius: 4px; }
+:root[data-look="fluent"] .tab-close .fl { font-size: 10px !important; }
+:root[data-look="fluent"] .tab.dirty .tab-close::before { width: 8px; height: 8px; background: var(--text); }
+:root[data-look="fluent"] #new-tab { width: 40px; height: 32px; margin: 0 0 2px; align-self: center; }
+:root[data-look="fluent"] .icon-btn { width: 36px; height: 32px; border-radius: 4px; color: var(--text); }
+:root[data-look="fluent"] .icon-btn.small { width: 28px; height: 28px; }
+:root[data-look="fluent"] .icon-btn:hover:not(:disabled), :root[data-look="fluent"] .icon-btn.open { background: var(--hover); }
+:root[data-look="fluent"] .icon-btn:active:not(:disabled) { color: var(--muted); }
+:root[data-look="fluent"] .icon-btn.on { background: var(--hover); color: var(--accent); }
+:root[data-look="fluent"] .icon-btn.run, :root[data-look="fluent"] .icon-btn.danger { color: var(--text); }
+:root[data-look="fluent"] .icon-btn.run .ico path { fill: none; }
+:root[data-look="fluent"] .banner { background: var(--card); }
+:root[data-look="fluent"] .pane-head { height: 36px; font: 600 14px/20px var(--ui-font); letter-spacing: 0; text-transform: none; color: var(--text); background: var(--panel); }
+:root[data-look="fluent"] #statusbar { height: 32px; padding: 0 8px; font-size: 12px; color: var(--text); }
+:root[data-look="fluent"] .st { height: 24px; padding: 0 10px; border-radius: 4px; }
+:root[data-look="fluent"] .st + .st { box-shadow: -1px 0 0 var(--line); }
+:root[data-look="fluent"] .st-spacer + .st { box-shadow: none; }
+:root[data-look="fluent"] .welcome-title { font: 600 28px/36px var(--disp-font); letter-spacing: 0; }
+:root[data-look="fluent"] .welcome-head { font-size: 14px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--text); margin-left: 12px; }
+:root[data-look="fluent"] .recent-item { border-radius: 4px; padding: 8px 12px; }
+:root[data-look="fluent"] .btn { height: 32px; padding: 0 12px; border-radius: 4px; background: var(--panel2); border: 1px solid var(--line); border-bottom-color: color-mix(in srgb, var(--line) 70%, var(--strong)); font-weight: 400; }
+:root[data-look="fluent"] .btn.small { height: 28px; padding: 0 10px; font-size: 12px; }
+:root[data-look="fluent"] .btn:hover:not(:disabled) { border-color: var(--line); background-image: linear-gradient(var(--hover), var(--hover)); }
+:root[data-look="fluent"] .btn:active:not(:disabled) { color: var(--muted); }
+:root[data-look="fluent"] .btn.primary { background: var(--accent); border-color: transparent; color: var(--accent-text); font-weight: 400; box-shadow: inset 0 -1px 0 rgba(0, 0, 0, .16); }
+:root[data-look="fluent"] .btn.primary:hover:not(:disabled) { filter: none; background-image: none; opacity: .9; }
+:root[data-look="fluent"] .input, :root[data-look="fluent"] .chip { border-radius: 4px; background: var(--panel2); border: 1px solid var(--line); border-bottom-color: var(--strong); }
+:root[data-look="fluent"] .input:focus { background: var(--popup); border-color: var(--line); border-bottom-color: var(--accent); box-shadow: inset 0 -1px 0 var(--accent); }
+:root[data-look="fluent"] .chip:hover { border-color: var(--line); border-bottom-color: var(--strong); color: var(--text); background-image: linear-gradient(var(--hover), var(--hover)); }
+:root[data-look="fluent"] .seg { padding: 2px; border-radius: 4px; background: var(--panel2); border-color: var(--line); }
+:root[data-look="fluent"] .seg button { position: relative; padding: 5px 12px; border-radius: 4px; color: var(--text); }
+:root[data-look="fluent"] .seg button.on { background: var(--hover); box-shadow: none; }
+:root[data-look="fluent"] .seg button.on::after { content: ""; position: absolute; left: 50%; bottom: 1px; width: 16px; height: 3px; margin-left: -8px; border-radius: 2px; background: var(--accent); }
+:root[data-look="fluent"] .menu { padding: 4px; border-radius: 8px; background: var(--popup); font-size: 14px; }
+:root[data-look="fluent"] .menu-item { padding: 6px 12px 6px 8px; border-radius: 4px; }
+:root[data-look="fluent"] .menu-item.hot { background: var(--hover); color: var(--text); }
+:root[data-look="fluent"] .menu-item.hot .menu-key { color: var(--muted); opacity: 1; }
+:root[data-look="fluent"] .menu-header { font-size: 12px; text-transform: none; letter-spacing: 0; }
+:root[data-look="fluent"] .overlay { background: rgba(0, 0, 0, .3); }
+:root[data-look="fluent"] .dialog { border-radius: 8px; overflow: hidden; background: var(--popup); }
+:root[data-look="fluent"] .dialog-title { padding: 24px 24px 8px; font: 600 20px/28px var(--disp-font); }
+:root[data-look="fluent"] .dialog-body { padding: 4px 24px 18px; }
+:root[data-look="fluent"] .dialog-buttons { padding: 24px; background: var(--panel); border-top: 1px solid var(--line); }
+:root[data-look="fluent"][data-mica="on"] .dialog-buttons { background: var(--card); }
+:root[data-look="fluent"] .dialog-buttons .btn { min-width: 120px; }
+:root[data-look="fluent"] .set-nav button { position: relative; padding: 8px 12px; border-radius: 4px; color: var(--text); }
+:root[data-look="fluent"] .set-nav button.on { background: var(--hover); font-weight: 400; }
+:root[data-look="fluent"] .set-nav button.on::before { content: ""; position: absolute; left: 0; top: 10px; width: 3px; height: 16px; border-radius: 2px; background: var(--accent); }
+:root[data-look="fluent"] .set-title { font: 600 14px/20px var(--ui-font); }
+:root[data-look="fluent"] .theme-card { border-radius: 8px; }
+:root[data-look="fluent"] .pkg-sub, :root[data-look="fluent"] .pkg-logtitle { font-size: 12px; text-transform: none; letter-spacing: 0; }
+:root[data-look="fluent"] .pkg-list, :root[data-look="fluent"] .lang-list, :root[data-look="fluent"] .defaults-list { border-radius: 8px; background: var(--card); }
+:root[data-look="fluent"] .pkg-row, :root[data-look="fluent"] .lang-row { border-radius: 4px; }
+:root[data-look="fluent"] .lang-row.hot { background: var(--hover); color: var(--text); }
+:root[data-look="fluent"] .toast { border-radius: 8px; background: var(--popup); }
+:root[data-look="fluent"] .cm-panel.cm-search .cm-textfield, :root[data-look="fluent"] .cm-panel.cm-search .cm-button { height: 32px; border-radius: 4px; }
+:root[data-look="fluent"] .cm-tooltip-autocomplete > ul > li[aria-selected] { background: var(--hover) !important; color: var(--text) !important; }
+
+/* ---------------------------------------------------------------- GNOME (libadwaita) */
+:root[data-look="adwaita"] { --ui-font: "Adwaita Sans", "Cantarell", "Inter", "Noto Sans", "Ubuntu", system-ui, sans-serif; --sel: color-mix(in srgb, var(--text) 10%, transparent); --btn: color-mix(in srgb, var(--text) 9%, transparent);
+  --ui-size: 14.5px; --radius: 12px; --radius-sm: 6px; --ring: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
+:root[data-look="adwaita"] body { font: 14.5px/1.4 var(--ui-font); }
+:root[data-look="adwaita"] ::-webkit-scrollbar { width: 10px; height: 10px; }
+:root[data-look="adwaita"] ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 30%, transparent); border: 3px solid transparent; background-clip: content-box; border-radius: 6px; }
+/* Kopfleiste: Neu links, Dateiname mittig, Werkzeuge und Menü rechts; Tabs darunter wie AdwTabBar */
+#titlebar[data-mode="header"] { position: relative; align-items: center; padding-left: 6px; border-bottom: 1px solid var(--line); }
+#titlebar[data-mode="header"] .tb-start, #titlebar[data-mode="header"] .tb-end { display: flex; align-items: center; gap: 4px; position: relative; z-index: 1; }
+#titlebar[data-mode="header"] .tb-end { margin-left: auto; padding-right: 6px; }
+#titlebar[data-mode="header"] .tb-title { position: absolute; left: 140px; right: calc(var(--wco-r) + 200px); text-align: center; font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+:root[data-look="adwaita"] #topbar { background: var(--panel); }
+:root[data-look="adwaita"] .menubar { height: 36px; padding: 3px 6px; gap: 2px; }
+:root[data-look="adwaita"] .menubar-item { padding: 0 10px; border-radius: 6px; color: var(--text); font-size: 14.5px; }
+:root[data-look="adwaita"] .menubar-item:hover, :root[data-look="adwaita"] .menubar-item.open { background: var(--hover); color: var(--text); }
+:root[data-look="adwaita"] .tabrow { height: 42px; padding: 0 6px; gap: 4px; }
+:root[data-look="adwaita"] .tabs { align-items: center; gap: 4px; padding-top: 0; }
+:root[data-look="adwaita"] .tab { height: 34px; min-width: 120px; padding: 0 4px 0 12px; border-radius: 6px; color: var(--text); justify-content: center; }
+:root[data-look="adwaita"] .tab-name { text-align: center; }
+:root[data-look="adwaita"] .tab:hover { background: var(--hover); }
+:root[data-look="adwaita"] .tab.active { background: var(--sel); }
+:root[data-look="adwaita"] .tab.active::after { display: none; }
+:root[data-look="adwaita"] .tab-close { width: 24px; height: 24px; border-radius: 50%; }
+:root[data-look="adwaita"] .tab.dirty .tab-close::before { background: var(--text); }
+:root[data-look="adwaita"] .icon-btn { width: 34px; height: 34px; border-radius: 6px; color: var(--text); }
+:root[data-look="adwaita"] .icon-btn.small { width: 28px; height: 28px; }
+:root[data-look="adwaita"] .icon-btn:hover:not(:disabled), :root[data-look="adwaita"] .icon-btn.open { background: var(--hover); }
+:root[data-look="adwaita"] .icon-btn.on { background: var(--sel); color: var(--text); }
+:root[data-look="adwaita"] .icon-btn.run, :root[data-look="adwaita"] .icon-btn.danger { color: var(--text); }
+:root[data-look="adwaita"] #new-tab { margin: 0; }
+:root[data-look="adwaita"] .pane-head { height: 38px; font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--text); }
+:root[data-look="adwaita"] #statusbar { height: 30px; padding: 0 6px; font-size: 13px; }
+:root[data-look="adwaita"] .st { height: 24px; border-radius: 6px; }
+:root[data-look="adwaita"] .welcome-title { font-weight: 800; font-size: 28px; letter-spacing: -.01em; }
+:root[data-look="adwaita"] .welcome-head { font-size: 13px; font-weight: 700; text-transform: none; letter-spacing: 0; margin-left: 12px; }
+:root[data-look="adwaita"] .welcome-recent { background: var(--card); border-radius: 12px; box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgba(0, 0, 0, .1); padding: 0; overflow: hidden; }
+:root[data-look="adwaita"] .welcome-head { padding: 12px 0 4px; margin: 0 0 0 14px; }
+:root[data-look="adwaita"] .recent-item { border-radius: 0; padding: 10px 14px; box-shadow: inset 0 1px 0 var(--line); }
+:root[data-look="adwaita"] .btn { height: 34px; padding: 0 16px; border: 0; border-radius: 6px; background: var(--btn); font-weight: 700; }
+:root[data-look="adwaita"] .btn.small { height: 28px; padding: 0 12px; }
+:root[data-look="adwaita"] .btn:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 14%, transparent); }
+:root[data-look="adwaita"] .btn.primary { background: var(--accent); color: var(--accent-text); }
+:root[data-look="adwaita"] .btn.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
+:root[data-look="adwaita"] .btn.danger { color: var(--danger); }
+:root[data-look="adwaita"] .btn:focus-visible, :root[data-look="adwaita"] .icon-btn:focus-visible { outline: none; box-shadow: var(--ring); }
+:root[data-look="adwaita"] .welcome-actions .btn { height: 38px; padding: 0 22px; border-radius: 999px; }
+:root[data-look="adwaita"] .input, :root[data-look="adwaita"] .chip { border: 0; border-radius: 6px; background: var(--btn); }
+:root[data-look="adwaita"] .input:focus { border: 0; box-shadow: var(--ring); }
+:root[data-look="adwaita"] .chip:hover { color: var(--text); background: color-mix(in srgb, var(--text) 14%, transparent); }
+:root[data-look="adwaita"] .seg { padding: 0; gap: 0; border: 0; border-radius: 6px; background: var(--btn); overflow: hidden; }
+:root[data-look="adwaita"] .seg button { padding: 6px 14px; border-radius: 0; color: var(--text); font-weight: 700; font-size: 13px; }
+:root[data-look="adwaita"] .seg button.on { background: color-mix(in srgb, var(--text) 16%, transparent); box-shadow: none; }
+:root[data-look="adwaita"] .menu { padding: 6px; border: 0; border-radius: 12px; background: var(--popup); box-shadow: 0 2px 8px rgba(0, 0, 0, .3), 0 0 0 1px color-mix(in srgb, var(--line) 80%, transparent); font-size: 14.5px; }
+:root[data-look="adwaita"] .menu-item { padding: 7px 12px 7px 8px; border-radius: 6px; }
+:root[data-look="adwaita"] .menu-item.hot { background: var(--hover); color: var(--text); }
+:root[data-look="adwaita"] .menu-item.hot .menu-key { color: var(--muted); opacity: 1; }
+:root[data-look="adwaita"] .menu-header { font-size: 13px; font-weight: 700; text-transform: none; letter-spacing: 0; }
+:root[data-look="adwaita"] .overlay { background: rgba(0, 0, 0, .35); }
+:root[data-look="adwaita"] .dialog { border: 0; border-radius: 14px; background: var(--popup); }
+:root[data-look="adwaita"] .dialog-title { padding: 22px 24px 6px; text-align: center; font-size: 18px; font-weight: 800; }
+:root[data-look="adwaita"] .dialog-buttons { padding: 14px 24px 24px; }
+:root[data-look="adwaita"] .dialog-buttons .btn { flex: 1 1 0; height: 38px; border-radius: 999px; }
+:root[data-look="adwaita"] .dialog-buttons .btn.left { margin-right: 0; }
+:root[data-look="adwaita"] .settings-dialog .dialog-buttons .btn { flex: 0 0 auto; }
+:root[data-look="adwaita"] .set-nav button { padding: 9px 12px; border-radius: 6px; color: var(--text); }
+:root[data-look="adwaita"] .set-nav button.on { background: var(--sel); }
+:root[data-look="adwaita"] .set-section { background: var(--card); border: 0; border-radius: 12px; box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgba(0, 0, 0, .08); padding: 12px 14px; margin: 1px 1px 14px; }
+:root[data-look="adwaita"] .set-title { font-weight: 700; font-size: 14.5px; }
+:root[data-look="adwaita"] .theme-card { border-radius: 12px; }
+:root[data-look="adwaita"] .pkg-sub, :root[data-look="adwaita"] .pkg-logtitle { font-size: 13px; font-weight: 700; text-transform: none; letter-spacing: 0; }
+:root[data-look="adwaita"] .pkg-list, :root[data-look="adwaita"] .lang-list, :root[data-look="adwaita"] .defaults-list { border: 0; border-radius: 12px; background: var(--card); box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgba(0, 0, 0, .1); }
+:root[data-look="adwaita"] .pkg-row, :root[data-look="adwaita"] .lang-row { border-radius: 6px; }
+:root[data-look="adwaita"] .lang-row.hot { background: var(--sel); color: var(--text); }
+:root[data-look="adwaita"] .toast { border: 0; border-radius: 999px; padding: 10px 20px; background: var(--popup); }
+:root[data-look="adwaita"] .cm-panel.cm-search .cm-textfield, :root[data-look="adwaita"] .cm-panel.cm-search .cm-button { height: 34px; border: 0; border-radius: 6px; background: var(--btn) !important; }
+:root[data-look="adwaita"] .cm-panel.cm-search .cm-textfield:focus { box-shadow: var(--ring); }
+:root[data-look="adwaita"] .cm-tooltip-autocomplete > ul > li[aria-selected] { background: var(--sel) !important; color: var(--text) !important; }

@@ -84,6 +84,35 @@ THEMES.push({
   light: { bg: '#efebe6', panel: '#f7f4f0', panel2: '#ffffff', line: '#d3cdc5', text: '#1f1b16', muted: '#6e665c' },
 });
 
+// ---------------------------------------------------------------- Aussehen wie das System
+// Gilt für das Design "Standard": Windows 11 (Fluent) bzw. GNOME (libadwaita). Die anderen Designs behalten ihre Farben,
+// bekommen aber Schrift, Knöpfe und Titelleiste des Systems. bg = Text, panel = Leisten, panel2 = Knöpfe/Eingaben.
+const SKIN = {
+  fluent: {
+    dark: { bg: '#272727', panel: '#202020', panel2: '#2d2d2d', line: '#3a3a3a', text: '#ffffff', muted: '#c5c5c5', gutterText: '#8b8b8b', activeLine: '#2e2e2e', popup: '#2c2c2c', strong: '#9a9a9a', card: '#2b2b2b', hover: 'rgba(255,255,255,0.0605)' },
+    light: { bg: '#ffffff', panel: '#f3f3f3', panel2: '#fbfbfb', line: '#e5e5e5', text: '#1b1b1b', muted: '#5d5d5d', gutterText: '#8a8a8a', activeLine: '#f5f5f5', popup: '#f9f9f9', strong: '#8a8a8a', card: '#fbfbfb', hover: 'rgba(0,0,0,0.0373)' },
+  },
+  adwaita: {
+    dark: { bg: '#1d1d20', panel: '#2e2e32', panel2: '#3a3a3e', line: '#3c3c40', text: '#ffffff', muted: '#b6b6b9', gutterText: '#7d7d82', activeLine: '#252529', popup: '#36363a', strong: '#8b8b8e', card: '#2e2e32', hover: 'rgba(255,255,255,0.07)' },
+    light: { bg: '#ffffff', panel: '#fafafb', panel2: '#e8e8ea', line: '#dcdcdf', text: '#2e2e33', muted: '#6c6c71', gutterText: '#9a9a9e', activeLine: '#f6f6f7', popup: '#ffffff', strong: '#99999d', card: '#ffffff', hover: 'rgba(0,0,6,0.05)' },
+  },
+};
+/** Stil auflösen: Automatisch = Windows 11 unter Windows, GNOME unter Linux, sonst das alte Aussehen ("standard") */
+export function skinOf(look, platform) {
+  if (['fluent', 'adwaita', 'standard'].includes(look)) return look;
+  return platform === 'win32' ? 'fluent' : platform === 'linux' ? 'adwaita' : 'standard';
+}
+/** Akzent lesbar machen: im Hellen abdunkeln, im Dunkeln aufhellen (wie Windows mit Akzent hell/dunkel) */
+function readableAccent(a, dark) {
+  let c = a;
+  for (let i = 0; i < 12; i++) {
+    const l = luminance(c);
+    if (dark ? l >= 0.34 : l <= 0.15) break;
+    c = mix(c, dark ? '#ffffff' : '#000000', 0.1);
+  }
+  return c;
+}
+
 // bg/panel/line/text/muted + Farben: red green yellow blue magenta cyan orange pink comment, accent
 export const SCHEMES = [
   { id: 'catppuccin', name: 'Catppuccin',
@@ -146,6 +175,9 @@ const mix = (a, b, w) => {
 /** Setzt alle CSS-Variablen für Design + Modus + Akzentfarbe */
 export function applyTheme(settings, systemDark) {
   const theme = themeById(settings.theme);
+  // settings.skin: 'fluent' | 'adwaita' | 'standard' (aufgelöst in app.js); Systemfarben nur beim Design "Standard"
+  const skin = settings.skin || 'standard';
+  const native = skin === 'fluent' || skin === 'adwaita';
   let dark = settings.mode === 'dark' || (settings.mode !== 'light' && systemDark);
   let ui, syn;
   // Terminal: Farben aus dem gewählten Schema, durchsichtig wenn das Fenster Acryl/Mica kann (settings.glassActive)
@@ -159,6 +191,7 @@ export function applyTheme(settings, systemDark) {
     glass = settings.glassActive ? Math.min(1, Math.max(0.15, Number(settings.termOpacity ?? 0.8))) : 1;
   } else {
     ui = dark ? theme.dark : theme.light;
+    if (native && theme.id === 'standard') ui = SKIN[skin][dark ? 'dark' : 'light'];
     syn = SYN[theme.syntax][dark ? 'dark' : 'light'];
   }
   const style = theme.style || 'modern';
@@ -166,6 +199,8 @@ export function applyTheme(settings, systemDark) {
   let accent = settings.accent || theme.accent || ui.accent;
   // Neutrale Akzente (fast weiß/schwarz) im jeweils anderen Modus lesbar machen
   if (!dark && luminance(accent) > 0.75) accent = mix(accent, '#000000', 0.45);
+  // System-Stil: Akzent wie bei Windows/GNOME lesbar abgestuft
+  if (native && style === 'modern') accent = readableAccent(accent, dark);
   const vars = {
     '--bg': ui.bg,
     '--panel': ui.panel,
@@ -185,7 +220,13 @@ export function applyTheme(settings, systemDark) {
     '--shadow': dark ? '0 18px 48px rgba(0,0,0,0.55)' : '0 18px 44px rgba(20,25,40,0.18)',
     '--danger': dark ? '#ff6b6b' : '#d92d2d',
     '--ok': dark ? '#4ade80' : '#15803d',
+    // gemeinsame Flächen für den System-Stil (Titelleiste, Karten, Rahmenlinie unter Eingaben)
+    '--bar-bg': ui.panel,
+    '--head-bg': ui.panel,
+    '--card': ui.card || ui.panel2,
+    '--strong': ui.strong || ui.muted,
   };
+  if (ui.hover) vars['--hover'] = ui.hover;
   if (theme.glass) {
     // alles leicht durchsichtig wie im Terminal; Menüs und Dialoge fast deckend (mit Unschärfe, siehe style.css)
     // --bg liegt nur einmal auf dem ganzen Fenster (body); Leisten/Knöpfe sind darüber nur eine leichte Tönung
@@ -203,7 +244,13 @@ export function applyTheme(settings, systemDark) {
     vars['--popup'] = alpha(ui.panel, 0.94);
     vars['--active-line'] = dark ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.04)';
   } else {
-    vars['--popup'] = ui.panel;
+    vars['--popup'] = ui.popup || ui.panel;
+    // Windows 11 mit Mica: Leisten durchsichtig, der Fensterhintergrund des Systems scheint durch
+    if (settings.micaActive) {
+      vars['--panel'] = 'transparent';
+      vars['--bar-bg'] = 'transparent';
+      vars['--head-bg'] = 'transparent';
+    }
   }
   for (const [k, v] of Object.entries(syn)) vars[`--syn-${k}`] = v;
   // Notepad++: Schlüsselwörter und Operatoren fett, Kommentare nicht kursiv
@@ -214,21 +261,23 @@ export function applyTheme(settings, systemDark) {
   const root = document.documentElement;
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
   root.dataset.style = style;
+  // Formen/Schrift des Systems nur bei den runden Designs; Simple, Minimalist und Terminal bleiben wie sie sind
+  root.dataset.look = native && style === 'modern' ? skin : 'standard';
   root.dataset.mode = dark ? 'dark' : 'light';
   root.dataset.glass = (glass && glass < 1) || theme.acryl ? '1' : '0';  // Acryl nutzt dieselben durchscheinenden Flächen
   root.style.colorScheme = dark ? 'dark' : 'light';
-  return { theme, dark, accent, bg: ui.bg, acryl: !!theme.acryl };
+  return { theme, dark, accent, bg: ui.bg, bar: ui.panel, acryl: !!theme.acryl, mica: native && skin === 'fluent' && theme.id === 'standard' };
 }
 
 /** Farben eines Designs für die kleinen Vorschauen im Einstellungsfenster */
-export function previewColors(themeId, dark, accent, termScheme) {
+export function previewColors(themeId, dark, accent, termScheme, skin = 'standard') {
   const theme = themeById(themeId);
   if (theme.glass) {
     const sch = schemeById(termScheme);
     const { ui, syn } = fromScheme(dark || !sch.light ? sch.dark : sch.light);
     return { ...ui, accent: accent || ui.accent, syn, style: 'terminal', glass: true };
   }
-  const ui = dark ? theme.dark : theme.light;
+  const ui = SKIN[skin] && theme.id === 'standard' ? SKIN[skin][dark ? 'dark' : 'light'] : dark ? theme.dark : theme.light;
   const syn = SYN[theme.syntax][dark ? 'dark' : 'light'];
   return { ...ui, accent: accent || theme.accent || ui.accent, syn, style: theme.style || 'modern' };
 }
