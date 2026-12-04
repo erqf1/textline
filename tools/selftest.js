@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const { app } = require('electron');
 
-module.exports = function selftest(win, dir, { python }) {
+module.exports = function selftest(win, dir, { python, autostart }) {
   const out = path.join(dir, 'shots');
   fs.mkdirSync(out, { recursive: true });
   const logFile = path.join(dir, 'selftest.txt');
@@ -481,6 +481,29 @@ module.exports = function selftest(win, dir, { python }) {
         lookErr = String(e && e.message);
       }
       check('changing the look without an open tab', !lookErr, lookErr);
+      // Mit dem System starten: nur im Testordner, echter Autostart bleibt unberührt
+      const AS = autostart;
+      check('autostart is off by default', !AS.auto().get() && !AS.tray());
+      await act(`window.__textline.update({ autostart: true })`);
+      await wait(300);
+      const entry = AS.auto().entry();
+      check('autostart on: login entry starts hidden (--hidden)', AS.auto().get() && /^Exec=.*--hidden$/m.test(entry) && /^Name=Textline$/m.test(entry), (entry.split('\n').find((l) => l.startsWith('Exec=')) || ''));
+      check('autostart on: tray icon with open and quit', !!AS.tray() && AS.menu().filter((m) => m.label).length === 2);
+      win.close();
+      await wait(400);
+      check('autostart on: closing only hides the window', !win.isDestroyed());
+      const asFile = path.join(dir, 'sofort-offen.txt');
+      fs.writeFileSync(asFile, 'sofort da\n');
+      app.emit('second-instance', {}, [process.execPath, '.', asFile], dir);
+      let asOpen = false;
+      for (let i = 0; i < 40 && !asOpen; i++) {
+        await wait(150);
+        asOpen = await js(`window.__textline.tabs.some((x) => x.path === ${JSON.stringify(asFile)})`);
+      }
+      check('double-clicking a file brings the window back and opens it at once', AS.revealed() && asOpen);
+      await act(`window.__textline.update({ autostart: false })`);
+      await wait(300);
+      check('autostart off: login entry and tray icon are gone', !AS.auto().get() && !AS.tray());
       await act(`window.__textline.update({ language: 'ja' })`);
       await shot('welcome-ja');
     } catch (e) {

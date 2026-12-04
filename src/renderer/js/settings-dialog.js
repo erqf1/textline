@@ -67,6 +67,7 @@ export async function openSettings({ S, update, T, languages, api, openPackages,
         section(T('setLanguage'), select('language', T('setLanguageLabel'), languages)),
         section(T('setFiles'),
           check('restoreSession', T('setRestore'), T('setRestoreHint')),
+          check('autostart', T('setAutostart'), T('setAutostartHint')),
           select('newEol', T('setNewEol'), [['auto', T('eolAuto')], ['lf', 'LF (Linux, macOS)'], ['crlf', 'CRLF (Windows)']]),
           select('newEncoding', T('setNewEncoding'), [['utf8', 'UTF-8'], ['utf8bom', 'UTF-8 BOM']])),
       ];
