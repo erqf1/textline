@@ -1,6 +1,7 @@
 // Einstellungen: Allgemein, Aussehen, Editor, Python. Jede Änderung wirkt sofort (update(patch)).
 import { h, dialog, confirm } from './ui.js';
 import { THEMES, ACCENTS, SCHEMES, previewColors, schemeBlocks } from './themes.js';
+import { updatesBox, updatesTitle } from '../../shared/updates-ui.js';
 
 export const FONTS = [
   ['', 'Standard'],
@@ -70,6 +71,7 @@ export async function openSettings({ S, update, T, languages, api, openPackages,
           check('autostart', T('setAutostart'), T('setAutostartHint')),
           select('newEol', T('setNewEol'), [['auto', T('eolAuto')], ['lf', 'LF (Linux, macOS)'], ['crlf', 'CRLF (Windows)']]),
           select('newEncoding', T('setNewEncoding'), [['utf8', 'UTF-8'], ['utf8bom', 'UTF-8 BOM']])),
+        web || !api.updates ? null : section(updatesTitle(document.documentElement.lang), updatesBox(api.updates, document.documentElement.lang, { check: 'set-check', hint: 'muted' })),
       ];
     },
     look() {

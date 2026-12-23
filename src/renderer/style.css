@@ -595,3 +595,7 @@ body.dropping #editor-pane::after { content: ""; position: absolute; inset: 8px;
 :root[data-look="adwaita"] .cm-panel.cm-search .cm-textfield, :root[data-look="adwaita"] .cm-panel.cm-search .cm-button { height: 34px; border: 0; border-radius: 6px; background: var(--btn) !important; }
 :root[data-look="adwaita"] .cm-panel.cm-search .cm-textfield:focus { box-shadow: var(--ring); }
 :root[data-look="adwaita"] .cm-tooltip-autocomplete > ul > li[aria-selected] { background: var(--sel) !important; color: var(--text) !important; }
+
+/* Einstellungen: Updates */
+.updates { display: flex; flex-direction: column; gap: 8px; }
+.updates > * { margin: 0; }
